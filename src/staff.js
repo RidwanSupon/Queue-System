@@ -4,6 +4,7 @@ import { load, save, onExternalChange, resetDemo, resetEmpty } from "./store.js"
 let state = load();
 let addType = "walkin";
 const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 function commit(next) {
   state = next;
@@ -11,15 +12,31 @@ function commit(next) {
   render();
 }
 
-function toast(msg) {
+let undoState = null;
+function toast(msg, undoable = null) {
   const t = $("toast");
-  t.textContent = msg;
-  t.style.display = "block";
+  undoState = undoable;
+  t.innerHTML = esc(msg) + (undoable ? ` <button class="btn" id="undoBtn" style="margin-left:10px">Undo</button>` : "");
+  t.style.pointerEvents = undoable ? "auto" : "none";
+  t.classList.add("show");
   clearTimeout(toast._t);
-  toast._t = setTimeout(() => (t.style.display = "none"), 4000);
+  toast._t = setTimeout(() => { t.classList.remove("show"); undoState = null; }, undoable ? 6000 : 3500);
+}
+const tok = (c) => `<span class="tok ${c.type === "appointment" ? "a" : "w"}">${c.token}</span>`;
+function doneAndNext() {
+  const now = Date.now();
+  const cur = state.customers.find((c) => c.status === "serving");
+  let st = state;
+  if (cur) st = Q.finish(st, cur.id, now);
+  const used = st.customers.filter((c) => c.status === "serving").map((c) => c.counter);
+  let counter = 1;
+  while (used.includes(counter)) counter++;
+  if (st.customers.filter((c) => c.status === "serving").length >= st.settings.counters) return commit(st);
+  const r = Q.callNext(st, now, counter);
+  commit(r.state);
+  toast(r.called ? `Now calling ${r.called.token} · ${r.called.name}` : cur ? `${cur.token} done. Nobody else is waiting.` : "Nobody is waiting.");
 }
 
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 function typeTag(c) {
   if (c.status === "booked") return `<span class="tag booked">Booked · not here</span>`;
@@ -40,21 +57,21 @@ function render() {
     ? serving
         .map(
           (c) => `<div class="serving" style="margin-bottom:10px">
-        <div><div class="big-token">${c.token}</div><div>${esc(c.name)} ${c.service ? `· <span class="muted">${esc(c.service)}</span>` : ""}</div>
+        <div><div class="eyebrow">Counter ${c.counter || 1}</div><div class="big-token">${c.token}</div><div style="font-weight:600">${esc(c.name)} ${c.service ? `· <span class="muted">${esc(c.service)}</span>` : ""}</div>
         <div class="muted">Called ${Q.fmtTime(c.calledAt)} · ${Math.round((now - c.calledAt) / 60000)} min so far</div></div>
-        <div class="row" style="flex:0"><button class="primary" data-finish="${c.id}">Done</button></div></div>`
+        <div class="actions-row"><button class="btn" data-finish="${c.id}">Done</button><button class="primary done" id="doneNext">Done &amp; call next →</button></div></div>`
         )
         .join("")
-    : `<p class="muted">Nobody is being served.</p>`;
+    : `<p class="muted" style="margin:0">Counter is free. Call the next customer when you're ready.</p>`;
 
   // Suggested next
   const pick = Q.suggestNext(state, now);
   const free = serving.length < s.counters;
   $("nextBox").innerHTML = pick
-    ? `<div class="serving"><div><div class="muted">Next up</div><div class="big-token" style="font-size:26px">${pick.customer.token} · ${esc(pick.customer.name)}</div>
+    ? `<div class="serving"><div><div class="eyebrow">Next up</div><div class="big-token">${pick.customer.token} · ${esc(pick.customer.name)}</div>
        <div class="why">Why: ${esc(pick.reason)}</div></div>
-       <button class="primary" id="callBtn" ${free ? "" : "disabled title='All counters busy. Mark someone done first.'"}>Call next</button></div>`
-    : `<div class="muted">Nobody checked in and waiting.</div>`;
+       ${free ? `<button class="primary" id="callBtn">Call next →</button>` : `<span class="muted">Counter busy</span>`}</div>`
+    : `<div class="muted">Nobody is checked in and waiting right now.</div>`;
 
   // Queue table with forecast
   const fc = Q.forecast(state, now);
@@ -66,12 +83,12 @@ function render() {
         c.status === "booked"
           ? `<button class="btn" data-checkin="${c.id}">Check in</button> <button class="btn danger" data-noshow="${c.id}">No-show</button>`
           : `<button class="btn danger" data-remove="${c.id}">Remove</button>`;
-      return `<tr><td>${f.position}</td><td><b>${c.token}</b></td><td>${esc(c.name)}${c.service ? `<div class="muted">${esc(c.service)}</div>` : ""}</td>
-        <td>${typeTag(c)}</td><td>${Q.waitLabel(f.waitMin)}<div class="muted">~${Q.fmtTime(f.startAt)}</div></td><td class="actions">${actions}</td></tr>`;
+      return `<tr><td>${f.position}</td><td>${tok(c)}</td><td>${esc(c.name)}${c.service ? `<div class="muted">${esc(c.service)}</div>` : ""}</td>
+        <td>${typeTag(c)}</td><td><span class="wait">${Q.waitLabel(f.waitMin)}</span><div class="muted">~${Q.fmtTime(f.startAt)}</div></td><td class="actions">${actions}</td></tr>`;
     })
     .join("");
   $("emptyMsg").hidden = fc.length > 0;
-  $("queueCount").textContent = fc.length ? `(${fc.length})` : "";
+  $("queueCount").textContent = fc.length || "";
 
   // Stats
   const done = state.customers.filter((c) => c.status === "done").length;
@@ -98,7 +115,8 @@ function render() {
 document.querySelectorAll(".seg button").forEach((b) =>
   b.addEventListener("click", () => {
     addType = b.dataset.type;
-    document.querySelectorAll(".seg button").forEach((x) => x.classList.toggle("on", x === b));
+    document.querySelectorAll(".seg button").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", x === b); });
+    $("name").focus();
     $("apptFields").hidden = addType !== "appointment";
     if (addType === "appointment" && !$("time").value) {
       const d = new Date(Date.now() + 30 * 60000);
@@ -126,7 +144,7 @@ $("addForm").addEventListener("submit", (e) => {
   const r = Q.addCustomer(state, { name, type: addType, scheduledAt, service: $("service").value, arrived: $("arrived").checked }, now);
   commit(r.state);
   const f = Q.forecast(state, now).find((x) => x.id === r.customer.id);
-  toast(`Token ${r.customer.token} for ${name}. Position ${f?.position ?? "-"}, ${Q.waitLabel(f?.waitMin ?? 0)}.`);
+  toast(`✓ ${r.customer.token} for ${name} · #${f?.position ?? "-"} in line · ${Q.waitLabel(f?.waitMin ?? 0)}`);
   $("name").value = "";
   $("service").value = "";
   $("name").focus();
@@ -135,18 +153,32 @@ $("addForm").addEventListener("submit", (e) => {
 document.body.addEventListener("click", (e) => {
   const t = e.target;
   const now = Date.now();
+  if (t.id === "undoBtn" && undoState) {
+    commit(undoState);
+    undoState = null;
+    $("toast").classList.remove("show");
+    return;
+  }
+  if (t.id === "doneNext") return doneAndNext();
   if (t.id === "callBtn") {
     const used = state.customers.filter((c) => c.status === "serving").map((c) => c.counter);
     let counter = 1;
     while (used.includes(counter)) counter++;
     const r = Q.callNext(state, now, counter);
     commit(r.state);
-    if (r.called) toast(`Calling ${r.called.token} – ${r.called.name}`);
+    if (r.called) toast(`Now calling ${r.called.token} · ${r.called.name}`);
   } else if (t.dataset.finish) commit(Q.finish(state, t.dataset.finish, now));
   else if (t.dataset.checkin) commit(Q.checkIn(state, t.dataset.checkin, now));
-  else if (t.dataset.noshow) commit(Q.updateCustomer(state, t.dataset.noshow, { status: "noshow" }));
+  else if (t.dataset.noshow) {
+    const prev = state;
+    commit(Q.updateCustomer(state, t.dataset.noshow, { status: "noshow" }));
+    toast("Marked as no-show", prev);
+  }
   else if (t.dataset.remove) {
-    if (confirm("Remove this customer from the queue?")) commit(Q.updateCustomer(state, t.dataset.remove, { status: "cancelled" }));
+    const prev = state;
+    const c = state.customers.find((x) => x.id === t.dataset.remove);
+    commit(Q.updateCustomer(state, t.dataset.remove, { status: "cancelled" }));
+    toast(`Removed ${c.token} · ${c.name}`, prev);
   } else if (t.id === "resetDemo") {
     if (confirm("Replace today's queue with demo data?")) {
       state = resetDemo();
@@ -169,6 +201,11 @@ for (const [id, key] of Object.entries(settingInputs)) {
   });
 }
 $("setLearn").addEventListener("change", (e) => commit({ ...state, settings: { ...state.settings, learnFromHistory: e.target.checked } }));
+
+document.addEventListener("keydown", (e) => {
+  if (e.target.matches("input, select, textarea") || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "n" || e.key === "N") { e.preventDefault(); doneAndNext(); }
+});
 
 onExternalChange((s) => {
   state = s;

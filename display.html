@@ -4,34 +4,48 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>QueueWise – Waiting room</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
+  <style>
+    @keyframes flash { 0% { transform: scale(.92); opacity: .3 } 60% { transform: scale(1.04); opacity: 1 } 100% { transform: scale(1) } }
+    .flash { animation: flash .7s ease-out; }
+  </style>
 </head>
 <body class="display">
   <header class="top">
-    <div>
-      <h1>Waiting room</h1>
-      <div class="sub">Updated <span id="clock"></span></div>
+    <div class="brand">
+      <div class="logo" aria-hidden="true">Q</div>
+      <div>
+        <h1>Waiting room</h1>
+        <div class="sub"><span class="live" aria-hidden="true"></span> Live · updated <span id="clock"></span></div>
+      </div>
     </div>
-    <nav><a href="index.html" style="color:#5eead4">Staff view</a></nav>
+    <nav>
+      <a href="#" id="soundBtn">🔕 Sound off</a>
+      <a href="index.html">Staff view</a>
+    </nav>
   </header>
-  <main style="max-width:900px">
+  <main style="max-width:920px">
     <div class="dcard now">
       <div class="label">Now serving</div>
-      <div class="tok" id="nowTok">—</div>
+      <div class="tok-big" id="nowTok" aria-live="assertive">—</div>
+      <div class="muted" id="nextTok" style="margin-top:6px"></div>
     </div>
 
     <div class="dcard">
-      <label for="mine" style="color:#9db4c0">Check your token</label>
-      <input id="mine" placeholder="e.g. W-005" autocomplete="off" />
-      <div class="mine" id="mineOut"></div>
+      <label for="mine">Where am I in line?</label>
+      <input id="mine" placeholder="Type your token, e.g. W-005" autocomplete="off" inputmode="text" />
+      <div class="mine" id="mineOut" aria-live="polite"></div>
     </div>
 
     <div class="dcard">
       <table>
-        <thead><tr><th>Position</th><th>Token</th><th>Type</th><th>Estimated wait</th></tr></thead>
+        <thead><tr><th>#</th><th>Token</th><th class="hide-sm">Type</th><th>Estimated wait</th></tr></thead>
         <tbody id="list"></tbody>
       </table>
-      <p class="muted" style="margin-top:12px">Appointments are seen at their booked time, so the order can change. Times are estimates.</p>
+      <p class="muted" style="margin:14px 0 0">Appointments are seen at their booked time, so the order can change. Times are estimates.</p>
     </div>
   </main>
   <script type="module" src="src/display.js"></script>
