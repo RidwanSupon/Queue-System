@@ -1,0 +1,11 @@
+{
+  "name": "queuewise",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Token-based queue for a clinic or salon: walk-ins and appointments, with estimated waiting time.",
+  "scripts": {
+    "test": "node --test test/",
+    "start": "npx serve ."
+  }
+}

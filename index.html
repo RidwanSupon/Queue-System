@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>QueueWise – Staff</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>QueueWise · Front desk</h1>
+      <div class="sub">Demo clinic queue · <span id="clock"></span></div>
+    </div>
+    <nav>
+      <a href="display.html" target="_blank" rel="noopener">Open waiting-room screen ↗</a>
+      <a href="#how">How the queue works</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="grid">
+      <section>
+        <div class="card">
+          <h2>Add customer</h2>
+          <form id="addForm" autocomplete="off">
+            <div class="seg" role="tablist">
+              <button type="button" class="on" data-type="walkin">Walk-in</button>
+              <button type="button" data-type="appointment">Appointment</button>
+            </div>
+            <label for="name">Name</label>
+            <input id="name" required maxlength="40" placeholder="e.g. Rina Begum" />
+            <label for="service">Service (optional)</label>
+            <input id="service" maxlength="40" placeholder="e.g. Haircut, Check-up" />
+            <div id="apptFields" hidden>
+              <label for="time">Appointment time</label>
+              <input id="time" type="time" />
+              <label class="check"><input type="checkbox" id="arrived" checked /> Customer is here now</label>
+            </div>
+            <button class="primary full" type="submit">Add to queue</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>Today</h2>
+          <div class="stats">
+            <div class="stat"><b id="sWaiting">0</b><span class="muted">waiting</span></div>
+            <div class="stat"><b id="sDone">0</b><span class="muted">served</span></div>
+            <div class="stat"><b id="sAvg">–</b><span class="muted">avg min</span></div>
+          </div>
+          <p class="muted" id="avgNote"></p>
+        </div>
+
+        <div class="card">
+          <details>
+            <summary>Settings</summary>
+            <label for="setDefault">Default service time (min)</label>
+            <input id="setDefault" type="number" min="1" max="120" />
+            <label for="setCounters">Staff serving at once</label>
+            <input id="setCounters" type="number" min="1" max="10" />
+            <label for="setEarly">Call appointment up to N min early</label>
+            <input id="setEarly" type="number" min="0" max="60" />
+            <label for="setLate">Late grace for appointments (min)</label>
+            <input id="setLate" type="number" min="0" max="120" />
+            <label for="setCap">Walk-in fairness cap (min)</label>
+            <input id="setCap" type="number" min="5" max="240" />
+            <label class="check"><input type="checkbox" id="setLearn" /> Learn average time from today's services</label>
+            <div class="row" style="margin-top:14px">
+              <button class="btn" id="resetDemo" type="button">Load demo data</button>
+              <button class="btn danger" id="resetEmpty" type="button">Clear queue</button>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <section>
+        <div class="card">
+          <h2>Now serving</h2>
+          <div id="servingList"></div>
+          <div class="next-box" id="nextBox"></div>
+        </div>
+
+        <div class="card">
+          <h2>Queue <span class="muted" id="queueCount"></span></h2>
+          <div class="overflow">
+            <table>
+              <thead><tr><th>#</th><th>Token</th><th>Name</th><th>Type</th><th>Est. wait</th><th></th></tr></thead>
+              <tbody id="queueBody"></tbody>
+            </table>
+          </div>
+          <p class="muted" id="emptyMsg" hidden>Nobody is waiting.</p>
+        </div>
+
+        <div class="card" id="how">
+          <h2>How the queue works</h2>
+          <ol class="muted" style="line-height:1.6;padding-left:18px">
+            <li>Walk-ins are served in the order they arrived.</li>
+            <li>An appointment that has checked in goes next once its time is due (up to <span class="vEarly"></span> min early).</li>
+            <li>An appointment that arrives more than <span class="vLate"></span> min late loses its slot and joins the walk-in line.</li>
+            <li>Fairness guard: if a walk-in has waited <span class="vCap"></span> min or more, they go before the next appointment.</li>
+            <li>Wait times are estimates: average service time × the people ahead, with appointment slots taken into account. Shown as a range on purpose.</li>
+          </ol>
+        </div>
+      </section>
+    </div>
+  </main>
+  <div class="toast" id="toast"></div>
+
+  <script type="module" src="src/staff.js"></script>
+</body>
+</html>

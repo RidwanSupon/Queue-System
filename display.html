@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>QueueWise – Waiting room</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="display">
+  <header class="top">
+    <div>
+      <h1>Waiting room</h1>
+      <div class="sub">Updated <span id="clock"></span></div>
+    </div>
+    <nav><a href="index.html" style="color:#5eead4">Staff view</a></nav>
+  </header>
+  <main style="max-width:900px">
+    <div class="dcard now">
+      <div class="label">Now serving</div>
+      <div class="tok" id="nowTok">—</div>
+    </div>
+
+    <div class="dcard">
+      <label for="mine" style="color:#9db4c0">Check your token</label>
+      <input id="mine" placeholder="e.g. W-005" autocomplete="off" />
+      <div class="mine" id="mineOut"></div>
+    </div>
+
+    <div class="dcard">
+      <table>
+        <thead><tr><th>Position</th><th>Token</th><th>Type</th><th>Estimated wait</th></tr></thead>
+        <tbody id="list"></tbody>
+      </table>
+      <p class="muted" style="margin-top:12px">Appointments are seen at their booked time, so the order can change. Times are estimates.</p>
+    </div>
+  </main>
+  <script type="module" src="src/display.js"></script>
+</body>
+</html>
